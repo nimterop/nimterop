@@ -94,12 +94,11 @@ type
     buildPath*: string
     error*: string
 
-when nimvm:
-  var
-    gStateCT* {.compileTime, used.} = new(State)
-else:
-  var
-    gState*: State
+var
+  gStateCT* {.compileTime, used.} = new(State)
+
+var
+  gState*: State
 
 when defined(TOAST):
   const
