@@ -48,7 +48,8 @@ proc getJson(projectDir: string): JsonNode =
 
 proc getOsCacheDir(): string =
   # OS default cache directory
-  when defined(posix):
+  # Use hostOS to detect the actual compilation platform, not the target OS
+  when hostOS != "windows":
     result = getEnv("XDG_CACHE_HOME", getHomeDir() / ".cache") / "nim"
   else:
     result = getHomeDir() / "nimcache"
@@ -104,15 +105,15 @@ proc getNimConfig*(projectDir = ""): Config =
       libPath = getCurrentCompilerExe().parentDir().parentDir() / "lib"
       lazyPaths = querySettingSeq(MultipleValueSetting.lazyPaths)
       searchPaths = querySettingSeq(MultipleValueSetting.searchPaths)
-      var 
-        nimcacheDir = querySetting(SingleValueSetting.nimcacheDir) 
+      var
+        nimcacheDir = querySetting(SingleValueSetting.nimcacheDir)
       if not nimcacheDir.isAbsolute():
         # Relative path will be expanded to absolute
-        # on POSIX and Windows otherwise it will be left as is
-        when defined(posix):
-          nimcacheDir = getEnv("PWD") / nimcacheDir
-        when defined(windows):
+        # Use hostOS to detect the actual compilation platform, not the target OS
+        when hostOS == "windows":
           nimcacheDir = staticExec("cmd /c echo %CD%") / nimcacheDir
+        else:
+          nimcacheDir = getEnv("PWD") / nimcacheDir
       result.nimcacheDir = stripName(
         nimcacheDir,
         querySetting(SingleValueSetting.projectName)
@@ -206,7 +207,7 @@ proc getNimConfigFlags(cfg: Config): string =
   for path in cfg.paths:
     result &= &"--path:\"{path}\"\n"
 
-  when defined(Windows):
+  when hostOS == "windows":
     result = result.replace("\\", "/")
 
 proc getNimConfigFlags*(projectDir = ""): string =

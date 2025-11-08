@@ -34,7 +34,7 @@ proc getNimCheckError(nimFile: string) =
 proc getToast(fullpaths: seq[string], recurse: bool = false, dynlib: string = "",
   mode = "c", flags = "", outFile = "", noNimout = false): string =
   var
-    cmd = when defined(Windows): "cmd /c " else: ""
+    cmd = when hostOS == "windows": "cmd /c " else: ""
     ext = "h"
 
   let
@@ -102,7 +102,7 @@ proc getToast(fullpaths: seq[string], recurse: bool = false, dynlib: string = ""
   else:
     result = cacheFile
 
-  when defined(Windows):
+  when hostOS == "windows":
     result = result.replace(DirSep, '/')
 
   let
@@ -376,7 +376,7 @@ macro cCompile*(path: static string, mode: static[string] = "c", exclude: static
       if mode.contains("cpp"):
         for i in @[".cpp", ".c++", ".cc", ".cxx"]:
           dcompile(fpath, exclude, i)
-        when not defined(Windows):
+        when hostOS != "windows":
           dcompile(fpath, exclude, ".C")
       else:
         dcompile(fpath, exclude, ".c")
@@ -739,7 +739,7 @@ macro c2nImport*(filename: static string, recurse: static bool = false, dynlib: 
 
   if not fileExists(nimFile) or gStateCT.nocache or compileOption("forceBuild"):
     var
-      cmd = when defined(Windows): "cmd /c " else: ""
+      cmd = when hostOS == "windows": "cmd /c " else: ""
     cmd &= &"c2nim {hFile} --header:{header}  --out:{nimFile.sanitizePath}"
 
     if dynlib.nBl:

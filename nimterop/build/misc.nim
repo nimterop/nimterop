@@ -1,6 +1,6 @@
 import os, strutils
 
-when defined(Windows):
+when hostOS == "windows":
   import strformat
 
 import ".."/globals
@@ -44,7 +44,8 @@ proc compareVersions*(ver1, ver2: string): int =
       elif p1 > p2: return 1
 
 proc fixCmd*(cmd: string): string =
-  when defined(Windows):
+  # Use hostOS to detect the actual compilation platform, not the target OS
+  when hostOS == "windows":
     # Replace 'cd d:\abc' with 'd: && cd d:\abc`
     var filteredCmd = cmd
     if cmd.toLower().startsWith("cd"):
@@ -56,7 +57,5 @@ proc fixCmd*(cmd: string): string =
           colonIndex == 4):
         filteredCmd = &"{driveLetter} && {cmd}"
     result = "cmd /c " & filteredCmd
-  elif defined(posix):
-    result = cmd
   else:
-    doAssert false
+    result = cmd

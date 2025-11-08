@@ -13,7 +13,7 @@ when not defined(TOAST):
     ## Sleep at compile time
     let
       cmd =
-        when defined(Windows):
+        when hostOS == "windows":
           "cmd /c timeout "
         else:
           "sleep "
@@ -68,7 +68,7 @@ proc execAction*(cmd: string, retry = 0, die = true, cache = false,
           # mkdir for execCache dir (circular dependency)
           let dir = cacheFile.parentDir()
           if not dirExists(dir):
-            let flag = when not defined(Windows): "-p" else: ""
+            let flag = when hostOS != "windows": "-p" else: ""
             discard execAction(&"mkdir {flag} {dir.sanitizePath}")
           cacheFile.writeFile(result.output)
           retFile.writeFile($result.ret)
@@ -96,7 +96,7 @@ when not defined(TOAST):
     ## at compile time
     var
       cmd =
-        when defined(Windows):
+        when hostOS == "windows":
           "where " & exe
         else:
           "which " & exe
@@ -115,7 +115,7 @@ proc mkDir*(dir: string) =
   ## crucial helper functions are included with nimterop.
   if not dirExists(dir):
     let
-      flag = when not defined(Windows): "-p" else: ""
+      flag = when hostOS != "windows": "-p" else: ""
     discard execAction(&"mkdir {flag} {dir.sanitizePath}", retry = 2)
 
 proc cpFile*(source, dest: string, psymlink = false, move = false) =
@@ -126,7 +126,7 @@ proc cpFile*(source, dest: string, psymlink = false, move = false) =
     source = source.replace("/", $DirSep)
     dest = dest.replace("/", $DirSep)
     cmd =
-      when defined(Windows):
+      when hostOS == "windows":
         if move:
           "move /y"
         else:
@@ -151,7 +151,7 @@ proc rmFile*(source: string, dir = false) =
   let
     source = source.replace("/", $DirSep)
     cmd =
-      when defined(Windows):
+      when hostOS == "windows":
         if dir:
           "rd /s/q"
         else:
@@ -203,14 +203,16 @@ proc getFileDate*(fullpath: string): string =
   var
     ret = 0
     cmd =
-      when defined(Windows):
+      when hostOS == "windows":
         let
           (head, tail) = fullpath.splitPath()
         &"cmd /c forfiles /P {head.sanitizePath()} /M {tail.sanitizePath} /C \"cmd /c echo @fdate @ftime @fsize\""
-      elif defined(Linux):
+      elif hostOS == "linux":
         &"stat -c %y {fullpath.sanitizePath}"
-      elif defined(OSX) or defined(FreeBSD):
+      elif hostOS == "macosx" or hostOS == "freebsd":
         &"stat -f %m {fullpath.sanitizePath}"
+      else:
+        ""
 
   (result, ret) = execAction(cmd)
 
@@ -218,7 +220,7 @@ proc touchFile*(fullpath: string) =
   ## Touch file to update modified date
   var
     cmd =
-      when defined(Windows):
+      when hostOS == "windows":
         &"cmd /c copy /b {fullpath.sanitizePath}+"
       else:
         &"touch {fullpath.sanitizePath}"
@@ -229,7 +231,7 @@ proc extractZip*(zipfile, outdir: string, quiet = false) =
   ## Extract a zip file using `powershell` on Windows and `unzip` on other
   ## systems to the specified output directory
   var cmd = "unzip -o $#"
-  if defined(Windows):
+  when hostOS == "windows":
     cmd = "powershell -nologo -noprofile -command \"& { Add-Type -A " &
           "'System.IO.Compression.FileSystem'; " &
           "[IO.Compression.ZipFile]::ExtractToDirectory('$#', '.'); }\""
@@ -295,10 +297,11 @@ proc downloadUrl*(url, outdir: string, quiet = false, retry = 1) =
       cmd = findExe("wget")
       if cmd.len != 0:
         cmd &= " $# -O $#"
-      elif defined(Windows):
-        cmd = "powershell [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; wget $# -OutFile $#"
       else:
-        doAssert false, "No download tool available - curl, wget"
+        when hostOS == "windows":
+          cmd = "powershell [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; wget $# -OutFile $#"
+        else:
+          doAssert false, "No download tool available - curl, wget"
     discard execAction(cmd % [url.quoteShell, (filePath).sanitizePath], retry = 3,
       onRetry = proc() = rmFile(filePath))
 
@@ -490,11 +493,11 @@ proc linkLibs*(names: openArray[string], staticLink = true): string =
 
 proc getNumProcs*(): string =
   ## Get number of processors
-  when defined(Windows):
+  when hostOS == "windows":
     getEnv("NUMBER_OF_PROCESSORS").strip()
-  elif defined(linux):
+  elif hostOS == "linux":
     execAction("nproc").output.strip()
-  elif defined(macosx) or defined(FreeBSD):
+  elif hostOS == "macosx" or hostOS == "freebsd":
     execAction("sysctl -n hw.ncpu").output.strip()
   else:
     "1"
